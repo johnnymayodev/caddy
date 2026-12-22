@@ -19,7 +19,7 @@ type ConfirmDialogProps = {
   onConfirm: () => void;
 };
 
-/** Asks before ending or replacing a game. */
+/** Asks before something that loses or ends what the player was doing. */
 export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <AlertDialog

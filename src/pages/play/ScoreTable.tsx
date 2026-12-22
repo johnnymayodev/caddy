@@ -2,6 +2,7 @@ import {
   currentHoleIndex,
   formatVsPar,
   holeWinnerIds,
+  missingParIndex,
   playerTotal,
   playerVsPar,
   scoredHoleCount,
@@ -9,6 +10,7 @@ import {
 } from "@/game/game";
 import { useEffect, useRef } from "react";
 import type { Game } from "@/game/types";
+import { Pencil } from "lucide-react";
 import { cn } from "cn";
 import { playerFill } from "@/game/playerColors";
 
@@ -16,6 +18,14 @@ type ScoreTableProps = {
   game: Game;
   onOpenHole: (index: number) => void;
 };
+
+/** Rough width of a name's longest word, in ems of bold text. Capitals, "m" and "w" are wide. */
+function nameWidth(name: string): number {
+  const words = name
+    .split(/\s+/)
+    .map((word) => [...word].reduce((sum, letter) => sum + (/[a-ln-vx-z0-9]/.test(letter) ? 0.55 : 0.8), 0));
+  return Math.max(...words);
+}
 
 export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
   const { players, holes } = game;
@@ -30,11 +40,16 @@ export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
           .filter(({ place }) => place === 1)
           .map(({ player }) => player.id)
       : [];
+  const widestName = Math.max(...players.map(({ name }) => nameWidth(name)));
   const vsPar = players.map(({ id }) => playerVsPar(game, id));
+  const missingPar = missingParIndex(game);
 
   useEffect(() => {
-    // Braces matter: newer browsers return a promise here, which React would treat as a cleanup function.
-    void currentRow.current?.scrollIntoView({ block: "center" });
+    const showCurrent = () => void currentRow.current?.scrollIntoView({ block: "center" });
+    showCurrent();
+    const rotation = matchMedia("(orientation: landscape)");
+    rotation.addEventListener("change", showCurrent);
+    return () => rotation.removeEventListener("change", showCurrent);
   }, [current]);
 
   return (
@@ -51,13 +66,20 @@ export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
             <th
               key={player.id}
               scope="col"
-              className="border-b-2 px-0.5 pb-2"
+              // A set height lets every name fill the row, so short names match wrapped ones.
+              className="h-px border-b-2 px-0.5 pb-2"
             >
               <span
-                className="block overflow-hidden rounded-lg px-0.5 py-1.5 text-base font-bold whitespace-nowrap"
+                className="@container flex h-full items-center justify-center rounded-lg px-0.5 py-1.5 font-bold tracking-tight wrap-anywhere hyphens-auto"
                 style={playerFill(player.color)}
               >
-                {player.name}
+                <span
+                  className={cn("leading-[1.2]", players.length > 4 && "max-[400px]:line-clamp-2 max-[400px]:hyphens-none")}
+                  // As large as the column allows, and the same for everyone.
+                  style={{ fontSize: `clamp(${players.length > 4 ? 14 : 16}px, ${100 / widestName}cqi, 20px)` }}
+                >
+                  {player.name}
+                </span>
               </span>
             </th>
           ))}
@@ -71,7 +93,10 @@ export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
           const winners = competing ? holeWinnerIds(hole) : [];
           const label = (
             <>
-              <span className="text-xl leading-6 font-bold">{index + 1}</span>
+              <span className="flex items-center gap-0.5 text-xl leading-6 font-bold">
+                {index + 1}
+                {hole.strokes && <Pencil className="size-4" />}
+              </span>
               {hole.par !== null && <span className="text-base leading-5 font-semibold">Par {hole.par}</span>}
             </>
           );
@@ -105,6 +130,7 @@ export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
               </th>
               {players.map((player) => {
                 const won = winners.includes(player.id);
+                const unsaved = isCurrent ? game.draft?.strokes[player.id] : undefined;
                 return (
                   <td
                     key={player.id}
@@ -114,10 +140,13 @@ export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
                       className={cn(
                         "flex h-full items-center justify-center rounded-lg",
                         won ? "font-extrabold" : "font-medium",
+                        unsaved !== undefined && "text-muted-foreground italic",
                       )}
                       style={won ? playerFill(player.color) : undefined}
                     >
-                      {hole.strokes?.[player.id] ?? "–"}
+                      {hole.strokes?.[player.id] ?? unsaved ?? "–"}
+                      {won && <span className="sr-only"> best</span>}
+                      {unsaved !== undefined && <span className="sr-only"> not saved</span>}
                     </span>
                   </td>
                 );
@@ -129,32 +158,57 @@ export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
 
       <tfoot
         className={cn(
-          "bg-background sticky bottom-0 z-10",
+          "bg-background short:static sticky bottom-0 z-10",
           // Keeps three-digit totals inside their column when five or six players share a narrow phone.
-          players.length > 4 && "max-[374px]:text-lg",
+          players.length > 4 && "max-[400px]:text-xl max-[374px]:text-lg",
         )}
       >
         <tr>
           <th
             scope="row"
-            className="border-t-2 text-base"
+            // Sticky cells, because Safari has had trouble with sticky rows.
+            className="bg-background short:sticky short:bottom-0 short:z-10 border-t-2 text-base"
           >
             Total
           </th>
           {players.map((player) => (
             <td
               key={player.id}
-              className="h-14 border-t-2 p-0.5"
+              className="bg-background short:sticky short:bottom-0 short:z-10 short:h-11 h-14 border-t-2 p-0.5"
             >
               <span
                 className="flex h-full items-center justify-center rounded-lg font-extrabold tracking-tight"
                 style={leaders.includes(player.id) ? playerFill(player.color) : undefined}
               >
                 {playerTotal(game, player.id)}
+                {leaders.includes(player.id) && <span className="sr-only"> leading</span>}
               </span>
             </td>
           ))}
         </tr>
+        {missingPar !== null && (
+          <tr>
+            <th
+              scope="row"
+              className="text-base whitespace-nowrap"
+            >
+              vs par
+            </th>
+            <td
+              colSpan={players.length}
+              className="h-11 p-0.5"
+            >
+              <button
+                type="button"
+                className="focus-visible:ring-ring inline-flex h-full w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg text-lg font-bold underline underline-offset-4 outline-none focus-visible:ring-3"
+                onClick={() => onOpenHole(missingPar)}
+              >
+                Add par to hole {missingPar + 1}
+                <Pencil className="size-4 shrink-0" />
+              </button>
+            </td>
+          </tr>
+        )}
         {vsPar.some((value) => value !== null) && (
           <tr>
             <th
@@ -166,9 +220,12 @@ export function ScoreTable({ game, onOpenHole }: ScoreTableProps) {
             {vsPar.map((value, index) => (
               <td
                 key={players[index].id}
-                className="h-10 font-bold tracking-tight"
+                className={cn(
+                  "h-10 font-bold tracking-tight",
+                  players.length > 4 && "text-lg max-[374px]:text-[15px] max-[374px]:tracking-tighter",
+                )}
               >
-                {value === null ? "–" : formatVsPar(value)}
+                {value !== null && formatVsPar(value)}
               </td>
             ))}
           </tr>
