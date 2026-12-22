@@ -3,7 +3,10 @@ import {
   createGame,
   currentHoleIndex,
   endGame,
+  hasDraftStrokes,
   holeWinnerIds,
+  isUnfinished,
+  missingParIndex,
   playerTotal,
   playerVsPar,
   resultHeadline,
@@ -76,23 +79,45 @@ describe("scoring", () => {
     expect(holeWinnerIds(game.holes[1])).toEqual([]);
   });
 
-  test("vs par counts only scored holes that have a par", () => {
-    const game = play(
-      newGame(["Alex", "Sam"], 4),
-      [
-        [4, 2],
-        [6, 6],
-        [3, 3],
-      ],
-      [3, null, 3],
-    );
+  test("vs par needs a par on every scored hole", () => {
+    const rows = [
+      [4, 2],
+      [3, 3],
+    ];
+    const game = play(newGame(["Alex", "Sam"], 4), rows, [3, 3]);
     expect(playerVsPar(game, "p1")).toBe(1);
     expect(playerVsPar(game, "p2")).toBe(-1);
+    expect(playerVsPar(play(newGame(["Alex", "Sam"], 4), rows, [3, null]), "p1")).toBeNull();
+    expect(playerVsPar(newGame(["Alex"], 1), "p1")).toBeNull();
     expect(playerVsPar(play(newGame(["Alex"], 1), [[3]]), "p1")).toBeNull();
   });
 });
 
+test("points out a forgotten par, but not when par is mostly unused", () => {
+  const rows = [[2], [3], [4]];
+  expect(missingParIndex(play(newGame(["Alex"], 9), rows, [3, null, 3]))).toBe(1);
+  expect(missingParIndex(play(newGame(["Alex"], 9), rows, [3, 3, 3]))).toBeNull();
+  expect(missingParIndex(play(newGame(["Alex"], 9), rows, [null, 3, null]))).toBeNull();
+  expect(missingParIndex(newGame(["Alex"], 9))).toBeNull();
+});
+
+test("a draft counts once someone has strokes", () => {
+  const game = newGame(["Alex", "Sam"], 2);
+  expect(hasDraftStrokes(game)).toBe(false);
+  expect(hasDraftStrokes({ ...game, draft: { par: 3, strokes: {} } })).toBe(false);
+  expect(hasDraftStrokes({ ...game, draft: { par: null, strokes: { p2: 1 } } })).toBe(true);
+});
+
 describe("ending and resuming", () => {
+  test("a round is unfinished until it is over and every hole is scored", () => {
+    const partial = play(newGame(["Alex"], 2), [[2]]);
+    const full = play(newGame(["Alex"], 2), [[2], [3]]);
+    expect(isUnfinished(partial)).toBe(true);
+    expect(isUnfinished(endGame(partial)!)).toBe(true);
+    expect(isUnfinished(full)).toBe(true);
+    expect(isUnfinished(endGame(full)!)).toBe(false);
+  });
+
   test("ending with nothing scored discards the game", () => {
     expect(endGame(newGame(["Alex"], 9))).toBeNull();
   });
@@ -133,16 +158,21 @@ describe("results", () => {
     expect(resultHeadline(game)).toBe("Sam wins!");
   });
 
-  test("share text for a round ended early with some pars", () => {
+  test("a round ended early has no winner yet", () => {
+    expect(resultHeadline(play(newGame(["Alex", "Sam"], 9), [[2, 2]]))).toBe("It's tied so far!");
+    expect(resultHeadline(play(newGame(["Alex"], 9), [[2]]))).toBe("Nice playing!");
+  });
+
+  test("share text for a round ended early with pars", () => {
     const game = play(
       newGame(["Alex", "Sam", "Jo"], 18),
       [
         [4, 2, 3],
         [3, 3, 3],
       ],
-      [3],
+      [3, 3],
     );
-    expect(shareText(game)).toBe("Sam wins!\nAfter 2 of 18 holes\n\n1st Sam: 5 (-1)\n2nd Jo: 6 (E)\n3rd Alex: 7 (+1)");
+    expect(shareText(game)).toBe("Sam is ahead!\nAfter 2 of 18 holes\n\n1st Sam: 5 (-1)\n2nd Jo: 6 (Even)\n3rd Alex: 7 (+1)");
   });
 
   test("share text for a full solo round without pars", () => {

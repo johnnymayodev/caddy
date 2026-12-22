@@ -4,12 +4,12 @@ A website for tracking your mini golf game. Made for phones, with big buttons an
 
 - 1 to 6 players, each with their own color
 - 9 holes, 18 holes, or any number up to 36
-- Optional par for each hole
+- Optional par for each hole; with a par on every hole played, scores also show against par
 - Fix any hole you have already scored
 - End early and pick the round back up later
 - Share the results as text
 
-There are no accounts. The current game is saved in your browser, so a refresh doesn't lose it. Starting a new game replaces it.
+There are no accounts. The current game is saved in your browser, so a refresh doesn't lose it. Starting a new game replaces it, but keeps the same players and number of holes to save typing.
 
 ## Development
 

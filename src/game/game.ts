@@ -22,8 +22,18 @@ export function currentHoleIndex(game: Game): number | null {
   return index === -1 ? null : index;
 }
 
+/** Whether starting a new game would lose a round that can still be played or resumed. */
+export function isUnfinished(game: Game): boolean {
+  return game.status === "playing" || currentHoleIndex(game) !== null;
+}
+
 export function scoredHoleCount(game: Game): number {
   return game.holes.filter(isScored).length;
+}
+
+/** Whether the current hole has scores that are not saved yet. */
+export function hasDraftStrokes(game: Game): boolean {
+  return game.draft !== null && Object.keys(game.draft.strokes).length > 0;
 }
 
 /** The draft's strokes once every player has a score, otherwise null. */
@@ -63,13 +73,25 @@ export function playerTotal(game: Game, playerId: Player["id"]): number {
   return game.holes.filter(isScored).reduce((sum, hole) => sum + hole.strokes[playerId], 0);
 }
 
-/** Strokes over or under par, counting only scored holes that have a par. Null when there are none. */
+/** Strokes over or under par. Null unless every scored hole has a par, since a partial score would mislead. */
 export function playerVsPar(game: Game, playerId: Player["id"]): number | null {
   let vsPar: number | null = null;
-  for (const hole of game.holes) {
-    if (isScored(hole) && hole.par !== null) vsPar = (vsPar ?? 0) + hole.strokes[playerId] - hole.par;
+  for (const hole of game.holes.filter(isScored)) {
+    if (hole.par === null) return null;
+    vsPar = (vsPar ?? 0) + hole.strokes[playerId] - hole.par;
   }
   return vsPar;
+}
+
+/**
+ * Index of the first scored hole whose missing par hides the score against par. Null when most scored holes have no
+ * par either, since then nobody is keeping track of it.
+ */
+export function missingParIndex(game: Game): number | null {
+  const scored = game.holes.filter(isScored);
+  const withPar = scored.filter(({ par }) => par !== null).length;
+  if (withPar === scored.length || withPar * 2 < scored.length) return null;
+  return game.holes.findIndex((hole) => isScored(hole) && hole.par === null);
 }
 
 /** Ids of the players with the fewest strokes on a hole, including ties. */
@@ -92,10 +114,13 @@ export function standings(game: Game): Standing[] {
     .sort((a, b) => a.place - b.place);
 }
 
+/** Doesn't name a winner while the round can still be resumed. */
 export function resultHeadline(game: Game): string {
-  if (game.players.length === 1) return "Round complete!";
+  const unfinished = currentHoleIndex(game) !== null;
+  if (game.players.length === 1) return unfinished ? "Nice playing!" : "Round complete!";
   const winners = standings(game).filter(({ place }) => place === 1);
-  return winners.length === 1 ? `${winners[0].player.name} wins!` : "It's a tie!";
+  if (winners.length > 1) return unfinished ? "It's tied so far!" : "It's a tie!";
+  return `${winners[0].player.name} ${unfinished ? "is ahead" : "wins"}!`;
 }
 
 /** "18 holes", or "After 7 of 18 holes" when the round ended early. */
@@ -111,9 +136,9 @@ export function formatPlace(place: number): string {
   return `${place}${suffixes[place] ?? "th"}`;
 }
 
-/** "+2", "-1", or "E" for even. */
+/** "+2", "-1", or "Even". */
 export function formatVsPar(vsPar: number): string {
-  if (vsPar === 0) return "E";
+  if (vsPar === 0) return "Even";
   return vsPar > 0 ? `+${vsPar}` : `${vsPar}`;
 }
 

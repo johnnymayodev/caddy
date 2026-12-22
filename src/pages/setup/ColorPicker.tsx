@@ -8,12 +8,12 @@ import { useState } from "react";
 type ColorPickerProps = {
   label: string;
   color: PlayerColor;
-  /** Colors that other players have. */
-  taken: PlayerColor[];
+  /** Names of the other players, by the color they have. Picking one of those colors swaps with that player. */
+  holders: Partial<Record<PlayerColor, string>>;
   onChange: (color: PlayerColor) => void;
 };
 
-export function ColorPicker({ label, color, taken, onChange }: ColorPickerProps) {
+export function ColorPicker({ label, color, holders, onChange }: ColorPickerProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -33,24 +33,34 @@ export function ColorPicker({ label, color, taken, onChange }: ColorPickerProps)
       >
         <Palette />
       </PopoverTrigger>
-      <PopoverContent align="start">
-        <PopoverTitle>Pick a color</PopoverTitle>
-        <div className="grid grid-cols-2 gap-3">
+      <PopoverContent
+        align="start"
+        className="short:w-md"
+      >
+        <PopoverTitle>{Object.keys(holders).length > 0 ? "Pick or swap a color" : "Pick a color"}</PopoverTitle>
+        <div className="short:grid-cols-3 grid grid-cols-2 gap-2">
           {PLAYER_COLORS.map((option) => (
             <Button
               key={option}
               type="button"
-              className="gap-1 px-2 text-lg capitalize"
+              className="gap-1 rounded-2xl px-1 text-lg capitalize"
               style={playerFill(option)}
               aria-pressed={option === color}
-              disabled={taken.includes(option)}
+              aria-label={holders[option] && `${option}, swap with ${holders[option]}`}
               onClick={() => {
                 onChange(option);
                 setOpen(false);
               }}
             >
               {option === color && <Check />}
-              {option}
+              {holders[option] ? (
+                <span className="flex min-w-0 flex-col leading-tight">
+                  {option}
+                  <span className="truncate text-base font-medium normal-case">{holders[option]}</span>
+                </span>
+              ) : (
+                option
+              )}
             </Button>
           ))}
         </div>
