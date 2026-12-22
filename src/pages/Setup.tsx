@@ -138,7 +138,9 @@ export function Setup() {
         </ToggleGroup>
         {holeChoice === "custom" && (
           <Stepper
-            label="holes"
+            label="Number of holes"
+            lessLabel="Fewer holes"
+            moreLabel="More holes"
             value={customHoles}
             min={1}
             max={MAX_HOLES}

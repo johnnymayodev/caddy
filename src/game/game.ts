@@ -1,5 +1,8 @@
 import type { Draft, Game, Hole, Player, Standing, Strokes } from "@/game/types";
 
+export const MAX_STROKES = 99;
+export const MAX_PAR = 9;
+
 type ScoredHole = Hole & { strokes: Strokes };
 
 const isScored = (hole: Hole): hole is ScoredHole => hole.strokes !== null;

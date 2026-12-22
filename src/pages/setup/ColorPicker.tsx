@@ -1,14 +1,9 @@
 import { Check, Palette } from "lucide-react";
+import { PLAYER_COLORS, playerFill } from "@/game/playerColors";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { PLAYER_COLORS } from "@/game/playerColors";
 import type { PlayerColor } from "@/game/playerColors";
 import { useState } from "react";
-
-const fill = (color: PlayerColor) => ({
-  backgroundColor: `var(--player-${color})`,
-  color: "var(--player-foreground)",
-});
 
 type ColorPickerProps = {
   label: string;
@@ -31,7 +26,7 @@ export function ColorPicker({ label, color, taken, onChange }: ColorPickerProps)
           <Button
             type="button"
             size="icon"
-            style={fill(color)}
+            style={playerFill(color)}
             aria-label={`${label}: ${color}`}
           />
         }
@@ -46,7 +41,7 @@ export function ColorPicker({ label, color, taken, onChange }: ColorPickerProps)
               key={option}
               type="button"
               className="gap-1 px-2 text-lg capitalize"
-              style={fill(option)}
+              style={playerFill(option)}
               aria-pressed={option === color}
               disabled={taken.includes(option)}
               onClick={() => {
